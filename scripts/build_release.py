@@ -1,4 +1,5 @@
 """Build the macOS install archive from the two source plugins."""
+import argparse
 import hashlib
 import json
 import os
@@ -49,8 +50,25 @@ def plugin_version(qml):
     return re.search(r'^\s*version:\s*"([\d.]+)"', qml.decode("utf-8"), re.MULTILINE).group(1)
 
 
-def build():
+def verify_installed(entries, plugins_dir):
+    # The distribution has its own public installation guides.
+    guides = {"EthnicOmrSupport/README.md", "JianpuStudio/使用说明.md"}
+    differences = []
+    for name, data in entries.items():
+        if name in guides:
+            continue
+        installed = plugins_dir / name
+        if not installed.is_file() or installed.read_bytes() != data:
+            differences.append(name)
+    if differences:
+        raise ValueError("发布源码与已安装插件不一致：\n" + "\n".join(differences))
+    print(f"已校验本机插件的 {len(entries) - len(guides)} 个运行与示例文件。")
+
+
+def build(installed_dir=None):
     entries = release_files()
+    if installed_dir is not None:
+        verify_installed(entries, installed_dir)
     scan = plugin_version(entries["EthnicOmrReview.qml"])
     jianpu = plugin_version(entries["JianpuStudio/JianpuStudio4.qml"])
     output = ROOT / "dist" / f"MuseScore4-PDF-{scan}-Jianpu-{jianpu}-macOS.zip"
@@ -78,4 +96,7 @@ def build():
 
 
 if __name__ == "__main__":
-    build()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check-installed", type=Path, metavar="PLUGINS",
+                        help="打包前校验 MuseScore 插件目录内的运行文件及独立示例")
+    build(parser.parse_args().check_installed)

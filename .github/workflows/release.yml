@@ -1,0 +1,75 @@
+name: 双插件测试与发布
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 合辑版本标签，例如 v1.0.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 测试并打包
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 测试 PDF 识别插件
+        working-directory: plugins/pdf-omr
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m pip install '.[preprocess]'
+          python -m unittest discover -s tests
+      - name: 测试简谱插件
+        working-directory: plugins/JianpuStudio
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm test
+      - name: 构建并校验 macOS 安装包
+        run: python scripts/build_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-plugins
+          path: dist/MuseScore4-PDF-*-Jianpu-*-macOS.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    name: 发布双插件安装包
+    needs: build
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ inputs.version || github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-plugins
+          path: dist
+      - name: 发布已通过测试的安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.version || github.ref_name }}
+        run: bash scripts/publish_release.sh "$RELEASE_TAG"
