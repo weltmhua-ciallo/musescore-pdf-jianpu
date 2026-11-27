@@ -1,8 +1,12 @@
-# 五线谱 PDF 识别 0.8.0
+# 五线谱 PDF 识别 0.9.0
 
-在 macOS 本地调用 Audiveris 读取印刷五线谱，输出 MusicXML，再由 MuseScore 4 排版导出可编辑工程及对照 PDF。可处理独奏、合唱、键盘及合奏等不同编制。对可定位的矢量 PDF，还可用原谱位置核对小节线、多小节休止、调拍号和部分音符。手写、低清扫描、复杂声部和特殊记谱需要逐项人工校订。
+在 Windows 或 macOS 本地调用 Audiveris 读取印刷五线谱，输出 MusicXML，再由 MuseScore 4 排版导出可编辑工程及对照 PDF。可处理独奏、合唱、键盘及合奏等不同编制。对可定位的矢量 PDF，还可用原谱位置核对小节线、多小节休止、调拍号和部分音符。手写、低清扫描、复杂声部和特殊记谱需要逐项人工校订。
 
-## 配置
+## Windows 配置
+
+解压 Windows 合辑并按 [Windows 安装与试用](scripts/windows/Windows安装说明.txt) 配置。安装包内同一份指南位于 `EthnicOmrSupport/Windows安装说明.txt`，可由插件窗口的「使用说明」打开。
+
+## macOS 配置
 
 1. 安装 MuseScore Studio 4、Python 3.9 或更新版本，以及适合本机的 Audiveris。先确认 Audiveris 可以单独启动。[Audiveris 安装说明](https://audiveris.github.io/audiveris/_pages/tutorials/install/binaries/)
 2. 在 MuseScore 插件目录中并列放置 `EthnicOmrReview.qml` 与 `EthnicOmrSupport/`。启用插件后选择「检查识别环境」。若引擎没有自动找到，将支持目录中的 `settings.example.json` 复制为 `settings.json`，把 `audiveris_command` 中的路径改成实际安装位置。命令有多个参数时按数组逐项填写。

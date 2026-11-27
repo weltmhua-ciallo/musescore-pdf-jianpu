@@ -41,7 +41,7 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           npm test
       - name: 构建并校验 macOS 安装包
-        run: python scripts/build_release.py
+        run: python scripts/build_release.py --platform macOS
       - uses: actions/upload-artifact@v4
         with:
           name: macos-plugins
@@ -49,9 +49,32 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  windows:
+    name: 构建并验证 Windows 安装包
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 从解压后的安装包运行环境检查和示例
+        run: |
+          python -X utf8 scripts/build_release.py --platform Windows
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $archive = (Get-ChildItem dist/*-Windows.zip).FullName
+          python -X utf8 scripts/test_windows_package.py "$archive"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-plugins
+          path: dist/MuseScore4-PDF-*-Jianpu-*-Windows.zip
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
     name: 发布双插件安装包
-    needs: build
+    needs: [build, windows]
     if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
     runs-on: ubuntu-24.04
     permissions:
@@ -66,7 +89,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: macos-plugins
+          pattern: "*-plugins"
+          merge-multiple: true
           path: dist
       - name: 发布已通过测试的安装包
         env:

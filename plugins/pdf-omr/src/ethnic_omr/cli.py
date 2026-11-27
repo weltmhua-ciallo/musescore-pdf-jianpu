@@ -28,13 +28,29 @@ MAX_XML = 64 * 1024 * 1024
 
 def tool(command: str) -> list[str]:
     # An unquoted application path may itself contain spaces.
+    if os.name == "nt":
+        # Windows paths may contain spaces and backslashes. Additional arguments
+        # belong in the settings.json array, so the path never needs shell parsing.
+        return [command.strip('"')]
     return [command] if Path(command).is_file() else shlex.split(command)
 
 
+def windows_programs(relative):
+    roots = [os.getenv("ProgramW6432"), os.getenv("ProgramFiles")]
+    local = os.getenv("LOCALAPPDATA")
+    if local:
+        roots.append(str(Path(local) / "Programs"))
+    return [str(Path(root) / relative) for root in roots if root]
+
+
 def find_musescore() -> str | None:
-    candidates = ["/Applications/MuseScore 4.app/Contents/MacOS/mscore",
-                  "/Applications/MuseScore Studio 4.app/Contents/MacOS/mscore",
-                  shutil.which("mscore"), shutil.which("MuseScore4")]
+    candidates = [os.getenv("MUSESCORE_EXECUTABLE")]
+    if os.name == "nt":
+        candidates.extend(windows_programs("MuseScore 4/bin/MuseScore4.exe"))
+    else:
+        candidates.extend(["/Applications/MuseScore 4.app/Contents/MacOS/mscore",
+                           "/Applications/MuseScore Studio 4.app/Contents/MacOS/mscore"])
+    candidates.extend([shutil.which("MuseScore4"), shutil.which("mscore")])
     return next((p for p in candidates if p and Path(p).is_file()), None)
 
 
@@ -43,12 +59,15 @@ def find_audiveris(command=None) -> list[str]:
     if not command:
         command = os.getenv("AUDIVERIS_CMD")
     if not command and config.is_file():
-        command = json.loads(config.read_text(encoding="utf-8")).get("audiveris_command")
+        command = json.loads(config.read_text(encoding="utf-8-sig")).get("audiveris_command")
     if not command:
-        command = next((p for p in [shutil.which("audiveris"),
-            "/Applications/Audiveris.app/Contents/MacOS/Audiveris",
-            str(Path.home() / "Applications/Audiveris.app/Contents/MacOS/Audiveris")]
-            if p and Path(p).is_file()), None)
+        candidates = [shutil.which("audiveris")]
+        if os.name == "nt":
+            candidates.extend(windows_programs("Audiveris/Audiveris.exe"))
+        else:
+            candidates.extend(["/Applications/Audiveris.app/Contents/MacOS/Audiveris",
+                               str(Path.home() / "Applications/Audiveris.app/Contents/MacOS/Audiveris")])
+        command = next((p for p in candidates if p and Path(p).is_file()), None)
     if not command:
         raise ValueError("未找到 Audiveris。请安装引擎，在 settings.json 设置 audiveris_command，或设置 AUDIVERIS_CMD。")
     if not isinstance(command, (str, list)):
@@ -449,8 +468,8 @@ def convert(args: argparse.Namespace) -> int:
         raise
     save()
     print(json.dumps({"run": str(run), "status": manifest["status"], "outputs": manifest["outputs"]}, ensure_ascii=False, indent=2))
-    if args.reveal and sys.platform == "darwin":
-        subprocess.run(["open", str(deliver)], check=True)
+    if args.reveal:
+        reveal_folder(deliver)
     return 0
 
 
@@ -501,9 +520,16 @@ def compare(args) -> int:
     print("本地原谱复核目录：" + str(run), flush=True)
     report = export_comparison(original, score, run / "native-review", args, None)
     print(json.dumps({"run": str(run), "status": report["status"], "report": str(run / "native-review" / "consistency.md")}, ensure_ascii=False, indent=2))
-    if args.reveal and sys.platform == "darwin":
-        subprocess.run(["open", str(run / "native-review")], check=True)
+    if args.reveal:
+        reveal_folder(run / "native-review")
     return 0
+
+
+def reveal_folder(folder):
+    if os.name == "nt":
+        os.startfile(str(folder))
+    elif sys.platform == "darwin":
+        subprocess.run(["open", str(folder)], check=True)
 
 
 def positive(value):
@@ -524,7 +550,7 @@ def main() -> None:
     cv.add_argument("--preprocess", choices=("auto", "off", "required"), default="auto", help="向量 PDF 小节线增强；auto 缺依赖时保留诊断并用原谱，required 失败即停止")
     cv.add_argument("--render-pages", action="store_true", help="额外用 Poppler 导出预览页图；不改变 Audiveris 输入")
     cv.add_argument("--omr-command"); cv.add_argument("--timeout", type=positive, default=1800)
-    cv.add_argument("--reveal", action="store_true", help="完成后在 Finder 打开结果")
+    cv.add_argument("--reveal", action="store_true", help="完成后打开结果文件夹")
     cv.add_argument("--template", type=Path, help="可选乐器别名表；默认按原谱分部识别"); cv.set_defaults(func=convert)
     cv.add_argument("--measure-retry",choices=("auto","off"),default="auto",help="原谱显示漏小节或有音小节被留空时，以另一分辨率在本机复读一次")
     cv.add_argument("--roundtrip", choices=("auto", "off", "required"), default="auto",

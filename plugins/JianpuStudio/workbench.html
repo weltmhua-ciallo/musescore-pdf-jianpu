@@ -414,7 +414,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
  #pages .page{height:var(--sheet-h);min-height:0;margin:0;box-shadow:none;overflow:visible}
  #pages .measure{outline:none}
 }
-</style><style id="printPaper">@page{size:210mm 297mm;margin:0}</style></head><body class="performance"><header><strong>简谱译谱台</strong><span>MuseScore 4 插件 · 本地编辑 · 1.9.0</span></header>
+</style><style id="printPaper">@page{size:210mm 297mm;margin:0}</style></head><body class="performance"><header><strong>简谱译谱台</strong><span>MuseScore 4 插件 · 本地编辑 · 1.9.1</span></header>
 <div id="controls">
 <label>版式 <select id="layout"><option value="performance">演奏分谱 · 黑白</option><option value="plain">基础校对</option></select></label>
 <label>副标题 <input id="subtitle" placeholder="可选"></label>
@@ -1177,7 +1177,7 @@ $('pages').addEventListener('click',e=>{const node=e.target.closest('[data-id]')
 $('apply').addEventListener('click',e=>{const value=$('editPitch').value.trim(),parts=value.toUpperCase().split(',').map(x=>x.trim()),pitches=[];if(value.toUpperCase()!=='R'){for(const part of parts){const m=/^([A-G])([#B]*)(-?\d+)$/.exec(part);if(!m){e.preventDefault();alert('音高格式不正确，例如 C4,Eb4,G4 或 R');return}pitches.push({step:m[1],alter:[...m[2]].reduce((n,c)=>n+(c==='#'?1:-1),0),octave:+m[3]})}}if(!(+$('editDuration').value>0))return;selected.pitches=pitches;if(selected.duration!==+$('editDuration').value){selected.type='';selected.dots=0;selected.tuplet='';selected.tupletMarks=[];selected.normalNotes='';let d=+$('editDuration').value;for(let n=0;n<3;n++){const base=d/(2-1/2**n);if(Math.abs(Math.log2(base)-Math.round(Math.log2(base)))<.00001){selected.dots=n;selected.type=({4:'whole',2:'half',1:'quarter',0.5:'eighth',0.25:'16th',0.125:'32nd'})[base]||'';break}}}selected.duration=+$('editDuration').value;selected.lyric=$('editLyric').value;render()});
 function download(text,type,name){const url=URL.createObjectURL(new Blob([text],{type}));let a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('reviewItems').addEventListener('click',e=>{const button=e.target.closest('[data-review-lane]');if(!button)return;$('voices').value=button.dataset.reviewLane;$('collapseRests').value='off';render();const node=[...document.querySelectorAll('#pages .measure')].find(m=>m.dataset.index===button.dataset.reviewIndex&&m.closest('.line').dataset.lane===button.dataset.reviewLane);if(node){node.classList.add('review-focus');node.tabIndex=-1;node.scrollIntoView({block:'center'});node.focus({preventScroll:true})}});
-$('reviewExport').onclick=()=>{if(!score)return;download(JSON.stringify({version:'1.9.0',title:score.title,scope:'MusicXML 结构与当前版面检查，不代表与原 PDF 一致',warnings:score.warnings,issues:showReview()},null,2),'application/json','简谱-校对报告.json')};
+$('reviewExport').onclick=()=>{if(!score)return;download(JSON.stringify({version:'1.9.1',title:score.title,scope:'MusicXML 结构与当前版面检查，不代表与原 PDF 一致',warnings:score.warnings,issues:showReview()},null,2),'application/json','简谱-校对报告.json')};
 $('xml').onclick=()=>download(xml,'application/vnd.recordare.musicxml+xml','source.musicxml');
 $('save').onclick=()=>{
  if(!score)return;

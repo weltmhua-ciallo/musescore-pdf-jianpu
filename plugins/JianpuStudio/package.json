@@ -2,7 +2,7 @@
   "name": "jianpu-studio-tests",
   "private": true,
   "scripts": {
-    "test": "node tests/test-plugin.cjs && node tests/test-engraving.cjs && node tests/test-pagination.cjs"
+    "test": "node tests/test-plugin.cjs && node tests/test-engraving.cjs && node tests/test-pagination.cjs && node tests/test-file-paths.cjs"
   },
   "devDependencies": {
     "xml-js": "1.6.11"

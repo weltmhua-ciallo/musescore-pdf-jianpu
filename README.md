@@ -4,8 +4,14 @@
 
 | 插件 | 输入 | 主要输出 |
 | --- | --- | --- |
-| 五线谱 PDF 识别 0.8.0 | 印刷五线谱 PDF | MusicXML、可编辑的 MuseScore 工程、原谱与导出谱的对照报告 |
-| 简谱译谱台 1.9.0 | 已打开的 MuseScore 乐谱，或本地 MusicXML | 可编辑的简谱 HTML 和打印用 PDF |
+| 五线谱 PDF 识别 0.9.0 | 印刷五线谱 PDF | MusicXML、可编辑的 MuseScore 工程、原谱与导出谱的对照报告 |
+| 简谱译谱台 1.9.1 | 已打开的 MuseScore 乐谱，或本地 MusicXML | 可编辑的简谱 HTML 和打印用 PDF |
+
+## 安装到 Windows
+
+在 Releases 下载文件名以 `-Windows.zip` 结尾的合辑。选择「全部解压缩」，将 `EthnicOmrReview.qml`、`EthnicOmrSupport` 和 `JianpuStudio` 一起复制到 MuseScore 偏好设置中显示的插件目录，然后在「管理插件」启用两项插件。默认目录是「文档\MuseScore4\Plugins」。
+
+安装包内的 `EthnicOmrSupport/Windows安装说明.txt` 提供扫描引擎配置、环境检查和示例试用步骤。简谱插件可独立使用。开发者可运行 `python scripts/build_release.py --platform Windows` 生成同样的安装包。[Windows 安装与试用](plugins/pdf-omr/scripts/windows/Windows安装说明.txt)
 
 ## 安装到 macOS
 
@@ -19,7 +25,7 @@
 
    ```sh
    mkdir -p "$HOME/Documents/MuseScore4/Plugins"
-   ditto -x -k dist/MuseScore4-PDF-0.8.0-Jianpu-1.9.0-macOS.zip "$HOME/Documents/MuseScore4/Plugins"
+   ditto -x -k dist/MuseScore4-PDF-0.9.0-Jianpu-1.9.1-macOS.zip "$HOME/Documents/MuseScore4/Plugins"
    ```
 
 3. 在 MuseScore 插件管理中启用「五线谱 PDF 识别」和「简谱译谱台」。扫描插件使用 macOS 的本地文件选择器和终端，需要另装 Audiveris；简谱插件可单独使用。扫描环境及可选依赖见[识别插件说明](plugins/pdf-omr/README.md)。
@@ -32,9 +38,9 @@
 
 ## 发布新版
 
-1. 先更新并试用本机安装的插件，把这次可发布的源码和版本号同步到本仓库。在根目录运行 `python3 scripts/build_release.py --check-installed "$HOME/Documents/MuseScore4/Plugins"`，核对安装包与本机运行文件。决定发布本次更新后，在 GitHub Desktop 提交并点 **Push origin**。每次推送到 `main`，GitHub Actions 都会运行两套插件测试并校验双插件 ZIP。可以在此次运行的 **Artifacts → macos-plugins** 先下载测试包。
+1. 先更新并试用本机安装的插件，把这次可发布的源码和版本号同步到本仓库。在根目录运行 `python3 scripts/build_release.py --check-installed "$HOME/Documents/MuseScore4/Plugins"`，核对安装包与本机运行文件。决定发布本次更新后，在 GitHub Desktop 提交并点 **Push origin**。每次推送到 `main`，GitHub Actions 都会运行两套插件测试并校验双插件 ZIP。可以在此次运行的 **Artifacts → macos-plugins 或 windows-plugins** 先下载测试包。
 2. 准备给用户更新时，打开仓库的 **Actions → 双插件测试与发布 → Run workflow**，选择 `main`，填写新的合辑版本号（例如 `v1.0.1`）。也可以从要发布的提交推送同名 Git 标签来启动同一流程。
-3. 测试通过后，GitHub 自动创建标签和发布说明，将验证过的 ZIP 加入 **Releases → Assets**，随后发布。ZIP 文件名取自两个插件各自的版本号。日常推送只执行测试和打包。
+3. 测试通过后，GitHub 自动创建标签和发布说明，将两个平台的 ZIP 加入 **Releases → Assets**，随后发布。ZIP 文件名取自两个插件各自的版本号。日常推送只执行测试和打包。
 
 如果附件上传中断，在该次 Actions 运行中选择 **Re-run failed jobs**，流程会继续处理自己的草稿。版本标签指向其他提交时，请使用新版本号。流程使用 GitHub 自动提供的令牌，发布任务使用仓库内容写入权限。
 

@@ -8,7 +8,7 @@ MuseScore {
     id: root
     title: "五线谱 PDF 识别"
     menuPath: "Plugins.五线谱 PDF 识别.扫描与复核"
-    version: "0.8.0"
+    version: "0.9.0"
     description: "本地 PDF 识别、可编辑 MuseScore 工程和原谱/导出 PDF 一致性复核。"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
@@ -16,25 +16,28 @@ MuseScore {
     width: 720
     height: 530
 
-    function launch(name) {
+    function launch(tool) {
+        var windows = Qt.platform.os === "windows"
+        var name = tool === "guide" ? (windows ? "Windows安装说明.txt" : "README.md")
+                                    : tool + (windows ? ".cmd" : ".command")
         var opened = Qt.openUrlExternally(Qt.resolvedUrl("EthnicOmrSupport/" + name))
-        status.text = opened ? "已请求打开本地工具。识别在终端运行；完成后会打开结果文件夹。" : "无法打开本地工具，请在插件目录双击 EthnicOmrSupport 中的 .command 文件。"
+        status.text = opened ? "已请求打开本地工具。识别在终端运行；完成后会打开结果文件夹。" : "请打开插件目录中的 EthnicOmrSupport，双击 " + name + "。"
     }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 22
         spacing: 14
-        Label { text: "PDF 五线谱识别与一致性复核 · 0.8.0"; font.pixelSize: 22 }
+        Label { text: "PDF 五线谱识别与一致性复核 · 0.9.0"; font.pixelSize: 22 }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             text: "选择独奏、键盘、合唱或合奏的五线谱 PDF。Audiveris 初读后，插件按调号 → 拍号 → 音符 → 表情记号校订，再用 MuseScore 生成可编辑工程和 PDF。"
         }
         RowLayout {
-            Button { text: "识别 PDF 并导出对照"; onClicked: root.launch("ScanPDF.command") }
-            Button { text: "校订后重新对照"; onClicked: root.launch("ReviewPDF.command") }
-            Button { text: "检查识别环境"; onClicked: root.launch("CheckEnvironment.command") }
-            Button { text: "使用说明"; onClicked: root.launch("README.md") }
+            Button { text: "识别 PDF 并导出对照"; onClicked: root.launch("ScanPDF") }
+            Button { text: "校订后重新对照"; onClicked: root.launch("ReviewPDF") }
+            Button { text: "检查识别环境"; onClicked: root.launch("CheckEnvironment") }
+            Button { text: "使用说明"; onClicked: root.launch("guide") }
         }
         Label {
             Layout.fillWidth: true

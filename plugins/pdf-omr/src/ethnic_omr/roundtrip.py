@@ -527,7 +527,7 @@ def write_reports(report, destination, source_previews=(), output_previews=()):
         row=[]
         for preview, label in ((source_previews,'原始 PDF'),(output_previews,'MuseScore 导出 PDF')):
             row.append(f'<div><h3>{label} · 第 {number} 页</h3>' +
-                       (f'<img loading="lazy" alt="{label} 第 {number} 页" src="{escape(str(preview[number-1].relative_to(destination)),quote=True)}">' if number<=len(preview) else '<p>该页不存在或未生成预览</p>')+'</div>')
+                       (f'<img loading="lazy" alt="{label} 第 {number} 页" src="{escape(preview[number-1].relative_to(destination).as_posix(),quote=True)}">' if number<=len(preview) else '<p>该页不存在或未生成预览</p>')+'</div>')
         cells.append('<section class="pair">'+''.join(row)+'</section>')
     def row(c):
         values = '' if c.get('source') is None and c.get('output') is None else '<p class="small">原值：'+escape(desc_value(c.get('source')))+'<br>导出：'+escape(desc_value(c.get('output')))+'</p>'

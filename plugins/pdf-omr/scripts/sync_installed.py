@@ -1,33 +1,59 @@
 """Copy only owned runtime files; preserve all settings, scores and other plugins."""
 import argparse
-import hashlib
-import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def sync(destination):
-    support = destination / "EthnicOmrSupport"
-    files = [(ROOT / "musescore-legacy-plugin/EthnicOmrReview.qml", destination / "EthnicOmrReview.qml")]
-    for folder in ("src", "templates"):
-        files.extend((p, support / p.relative_to(ROOT)) for p in (ROOT / folder).rglob("*")
-                     if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc")
-    files.extend((ROOT / "scripts" / name, support / name)
-                 for name in ("ScanPDF.command", "CheckEnvironment.command", "ReviewPDF.command"))
-    files.append((ROOT / "README.md", support / "README.md"))
-    files.append((ROOT / "settings.example.json", support / "settings.example.json"))
-    for source, target in files:
+PLATFORM = "Windows" if sys.platform == "win32" else "macOS"
+
+
+def runtime_files(platform):
+    support = "EthnicOmrSupport/"
+    yield ROOT / "musescore-legacy-plugin/EthnicOmrReview.qml", "EthnicOmrReview.qml"
+    for module in ("__init__", "barcounts", "cli", "musicxml", "preprocess", "reconcile", "roundtrip", "symbols"):
+        name = f"src/ethnic_omr/{module}.py"
+        yield ROOT / name, support + name
+    for name in ("README.md", "templates/chinese-orchestra.json"):
+        yield ROOT / name, support + name
+    windows = ROOT / "scripts/windows"
+    settings = windows if platform == "Windows" else ROOT
+    yield settings / "settings.example.json", support + "settings.example.json"
+    for tool in ("ScanPDF", "ReviewPDF", "CheckEnvironment"):
+        if platform == "Windows":
+            yield windows / "Launch.cmd", support + tool + ".cmd"
+        else:
+            yield ROOT / "scripts" / (tool + ".command"), support + tool + ".command"
+    if platform == "Windows":
+        for name in ("windows_tool.py", "Windows安装说明.txt"):
+            yield windows / name, support + name
+
+
+def runtime_bytes(source):
+    data = source.read_bytes()
+    if source.suffix == ".cmd":
+        return data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+    return data
+
+
+def sync(destination, platform=PLATFORM):
+    files = list(runtime_files(platform))
+    for source, name in files:
+        target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, target)
+        data = runtime_bytes(source)
+        target.write_bytes(data)
         if target.suffix == ".command":
             target.chmod(0o755)
-        if hashlib.sha256(source.read_bytes()).digest() != hashlib.sha256(target.read_bytes()).digest():
+        if target.read_bytes() != data:
             raise RuntimeError("同步校验失败：" + str(target))
-    print(f"已同步并校验 {len(files)} 个文件：{destination}；用户设置和结果保持不变。")
+    print(f"已同步并校验 {len(files)} 个文件：{destination}。")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--destination", type=Path, default=Path.home() / "Documents/MuseScore4/Plugins")
-    sync(parser.parse_args().destination)
+    parser.add_argument("--platform", choices=("macOS", "Windows"), default=PLATFORM)
+    args = parser.parse_args()
+    sync(args.destination, args.platform)

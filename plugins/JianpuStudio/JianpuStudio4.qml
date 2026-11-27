@@ -8,7 +8,7 @@ MuseScore {
     id: root
     title: "简谱译谱台"
     menuPath: "Plugins.简谱译谱台"
-    version: "1.9.0"
+    version: "1.9.1"
     description: "从当前乐谱生成可编辑、可打印的本地简谱；保留 MusicXML 中间文件。"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
@@ -25,7 +25,9 @@ MuseScore {
     function localPath(value) {
         var s = String(value)
         if (s.indexOf("file://") === 0) {
-            s = decodeURIComponent(s.substring(7))
+            var path = s.substring(7)
+            // A nonempty file URL authority identifies a network share.
+            s = decodeURIComponent(path.charAt(0) === "/" ? path : "//" + path)
             if (/^\/[A-Za-z]:/.test(s)) s = s.substring(1)
         }
         return s
@@ -35,9 +37,10 @@ MuseScore {
             if (!curScore) throw new Error("请先打开乐谱。")
             // Score.filePath is not exposed consistently by the Studio 4 API.
             // Use the writable user-installed plugin folder instead.
-            var folder = localPath(root.filePath || Qt.resolvedUrl("."))
-            var base = folder.replace(/\/$/, "") + "/Jianpu-" + Date.now()
-            var xmlPath = base + ".musicxml"
+            var stem = "Jianpu-" + Date.now()
+            var xmlUrl = Qt.resolvedUrl(stem + ".musicxml")
+            var htmlUrl = Qt.resolvedUrl(stem + ".html")
+            var xmlPath = localPath(xmlUrl)
             if (!writeScore(curScore, xmlPath, "musicxml")) throw new Error("MusicXML 导出失败，请检查乐谱目录的写入权限。")
             xmlFile.source = xmlPath
             var xml = xmlFile.read()
@@ -46,11 +49,11 @@ MuseScore {
             if (!template || template.indexOf("__SCORE_PAYLOAD__") < 0) throw new Error("找不到 workbench.html，请保持它与插件在同一文件夹。")
             // Escape '<' so score metadata can never terminate the script element.
             var payload = JSON.stringify(xml).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")
-            outputFile.source = base + ".html"
+            outputFile.source = localPath(htmlUrl)
             if (!outputFile.write(template.replace("__SCORE_PAYLOAD__", function() { return payload }))) throw new Error("简谱文件保存失败。")
-            lastOutput = base + ".html"
+            lastOutput = localPath(htmlUrl)
             message.text = "已生成简谱和 MusicXML：\n" + lastOutput + "\n在简谱界面选择「自定义排版」可设置换行、换页和小节宽度。"
-            Qt.openUrlExternally("file:///" + lastOutput.replace(/^\//, ""))
+            Qt.openUrlExternally(htmlUrl)
         } catch (e) { message.text = String(e) }
     }
     ColumnLayout {

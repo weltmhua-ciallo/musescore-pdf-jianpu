@@ -1,0 +1,23 @@
+MuseScore Studio 4 双插件 · Windows 安装与试用
+
+安装两个插件
+
+1. 在 MuseScore 的「编辑 → 偏好设置 → 文件夹」查看插件目录。默认位置是当前用户的「文档\MuseScore4\Plugins」。「文档」重定向到其他位置时，以软件内显示的路径为准。
+2. 在资源管理器右击 ZIP，选「全部解压缩」。把 EthnicOmrReview.qml、EthnicOmrSupport 文件夹和 JianpuStudio 文件夹一起复制到插件目录。三个项目应直接并列在 Plugins 下。升级时合并同名文件夹，保留自己的 settings.json 和已经生成的谱面。
+3. 在 MuseScore 的「插件 → 管理插件」启用「五线谱 PDF 识别」和「简谱译谱台」。如看不到插件，请先保存乐谱，然后重开 MuseScore。
+
+试用简谱
+
+直接用浏览器打开 JianpuStudio\example-jianpu.html 即可预览独立示例。要从乐谱生成简谱，可在 MuseScore 打开 JianpuStudio\example.musicxml，然后运行「简谱译谱台」。在编辑页调整版面，点击「打印 / PDF」，选择「另存为 PDF」或「Microsoft Print to PDF」。简谱插件可单独使用。
+
+配置本地 PDF 识别
+
+1. 安装 Windows x64 版 Audiveris 和 Python 3（建议使用带 Tcl/Tk 的 64 位 Python 3.12）。启动一次 Audiveris，通过 Tools → Languages 安装需要的语言，例如 eng。
+   Audiveris 官方下载和安装说明：https://audiveris.github.io/audiveris/_pages/tutorials/install/binaries/
+   Python 官方下载：https://www.python.org/downloads/windows/
+2. 在插件窗口点击「检查识别环境」。插件会寻找安装于 Program Files 的 MuseScore 4 及 Audiveris，也会搜索 PATH。使用其他路径时，可在 EthnicOmrSupport 内复制 settings.example.json 为 settings.json，填写 Audiveris.exe 的完整路径。MuseScore 自定义安装可用环境变量 MUSESCORE_EXECUTABLE 指向 MuseScore4.exe，然后重新启动 MuseScore。
+3. 要启用矢量谱分析和逐页图像对照，安装 Poppler 并将 pdftoppm.exe 所在目录加入 PATH，或把该目录单独一行保存到 EthnicOmrSupport\runtime-tools.txt。在终端为插件所用的 Python 安装 PDF 处理库：
+   py -3 -m pip install "pdfplumber>=0.11,<0.12" "pypdf>=5,<7" "reportlab>=4,<5" "Pillow>=10,<13"
+   可在 EthnicOmrSupport\runtime-python.txt 中单独写入指定 python.exe 的完整路径，不加引号，以 UTF-8 无 BOM 保存。指定解释器后，请用该解释器执行同一条 -m pip 命令。
+4. 点击「识别 PDF 并导出对照」，选择五线谱 PDF。结果保存在当前用户的「文档\MuseScore4\OMR-runs」中。打开结果中的 editable.mscz 或 MusicXML 校订，再点「校订后重新对照」选择原 PDF 和保存的工程。扫描件、手写谱及密集多声部需要人工复核。
+5. 如果 MuseScore 按钮未打开工具，可在 EthnicOmrSupport 文件夹直接双击 CheckEnvironment.cmd、ScanPDF.cmd 或 ReviewPDF.cmd。检查窗口会显示引擎、可选组件的状态以及运行日志位置。

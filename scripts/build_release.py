@@ -1,9 +1,10 @@
-"""Build the macOS install archive from the two source plugins."""
+"""Build the selected platform’s install archive from the two source plugins."""
 import argparse
 import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
 import zipfile
 from pathlib import Path
@@ -13,20 +14,16 @@ OMR = ROOT / "plugins" / "pdf-omr"
 JIANPU = ROOT / "plugins" / "JianpuStudio"
 
 
-def release_files():
-    entries = {}
+sys.path.insert(0, str(OMR / "scripts"))
+from sync_installed import PLATFORM, runtime_bytes, runtime_files
+
+
+def release_files(platform):
+    entries = {name: runtime_bytes(source) for source, name in runtime_files(platform)}
 
     def include(source, target):
         entries[target] = source.read_bytes()
 
-    include(OMR / "musescore-legacy-plugin/EthnicOmrReview.qml", "EthnicOmrReview.qml")
-    for name in ("README.md", "settings.example.json", "templates/chinese-orchestra.json"):
-        include(OMR / name, "EthnicOmrSupport/" + name)
-    for name in ("ScanPDF", "ReviewPDF", "CheckEnvironment"):
-        include(OMR / "scripts" / (name + ".command"), "EthnicOmrSupport/" + name + ".command")
-    for module in ("__init__", "barcounts", "cli", "musicxml", "preprocess", "reconcile", "roundtrip", "symbols"):
-        name = "src/ethnic_omr/" + module + ".py"
-        include(OMR / name, "EthnicOmrSupport/" + name)
     for name in ("JianpuStudio4.qml", "workbench.html", "使用说明.md", "example.musicxml", "chord-layout.musicxml",
                  "fonts/OFL.txt", "fonts/BodoniModa-OFL.txt", "fonts/BodoniModa.ttf", "fonts/manifest.json"):
         include(JIANPU / name, "JianpuStudio/" + name)
@@ -65,13 +62,13 @@ def verify_installed(entries, plugins_dir):
     print(f"已校验本机插件的 {len(entries) - len(guides)} 个运行与示例文件。")
 
 
-def build(installed_dir=None):
-    entries = release_files()
+def build(installed_dir=None, platform=PLATFORM):
+    entries = release_files(platform)
     if installed_dir is not None:
         verify_installed(entries, installed_dir)
     scan = plugin_version(entries["EthnicOmrReview.qml"])
     jianpu = plugin_version(entries["JianpuStudio/JianpuStudio4.qml"])
-    output = ROOT / "dist" / f"MuseScore4-PDF-{scan}-Jianpu-{jianpu}-macOS.zip"
+    output = ROOT / "dist" / f"MuseScore4-PDF-{scan}-Jianpu-{jianpu}-{platform}.zip"
     output.parent.mkdir(exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=output.parent, suffix=".tmp", delete=False) as tmp:
         temp = Path(tmp.name)
@@ -99,4 +96,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-installed", type=Path, metavar="PLUGINS",
                         help="打包前校验 MuseScore 插件目录内的运行文件及独立示例")
-    build(parser.parse_args().check_installed)
+    parser.add_argument("--platform", choices=("macOS", "Windows"), default=PLATFORM)
+    args = parser.parse_args()
+    build(args.check_installed, args.platform)
