@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ethnic-orchestra-omr"
+version = "0.8.0"
+description = "Traceable PDF-score to MuseScore workflow"
+requires-python = ">=3.9"
+
+[project.optional-dependencies]
+preprocess = ["pdfplumber>=0.11,<0.12", "pypdf>=5,<7", "reportlab>=4,<5", "Pillow>=10,<13"]
+
+[project.scripts]
+ethnic-omr = "ethnic_omr.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

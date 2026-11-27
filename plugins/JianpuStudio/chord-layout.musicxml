@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Untitled</work-title></work>
+  <identification><creator type="composer">Composer / Arranger</creator></identification>
+  <credit page="1"><credit-words justify="center" default-y="1600" font-size="22">和弦与隐藏谱表检查</credit-words></credit>
+  <credit page="1"><credit-words justify="right" default-y="1500">独立测试示例</credit-words></credit>
+  <part-list><score-part id="P1"><part-name>示例声部</part-name></score-part><score-part id="P2"><part-name>隐藏声部</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes><divisions>4</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
+      <direction><direction-type><words>Moderato</words><dynamics><mp/></dynamics></direction-type></direction>
+      <note><rest/><duration>4</duration><type>quarter</type></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>4</duration><type>quarter</type></note>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>8</duration><type>half</type></note>
+      <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>8</duration><type>half</type></note>
+      <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>8</duration><type>half</type></note>
+    </measure>
+    <measure number="2">
+      <direction><direction-type><dynamics><fp/></dynamics><wedge type="crescendo" number="1"/></direction-type></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>16</duration><type>whole</type></note>
+      <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>16</duration><type>whole</type></note>
+      <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>16</duration><tie type="start"/><type>whole</type></note>
+    </measure>
+    <measure number="3">
+      <print new-system="yes"/>
+      <direction><direction-type><wedge type="stop" number="1"/><dynamics><ff/></dynamics><wedge type="diminuendo" number="2"/></direction-type></direction>
+      <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><beam number="1">begin</beam></note>
+      <note><chord/><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+      <note><chord/><pitch><step>G</step><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><type>eighth</type></note>
+      <note><pitch><step>D</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><beam number="1">end</beam></note>
+      <note><chord/><pitch><step>F</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+      <note><chord/><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type></note>
+      <note><rest/><duration>12</duration><type>half</type><dot/></note>
+    </measure>
+    <measure number="4"><direction><direction-type><wedge type="stop" number="2"/><dynamics><p/></dynamics></direction-type></direction><note><rest measure="yes"/><duration>16</duration></note></measure>
+  </part>
+  <part id="P2">
+    <measure number="1"><attributes><divisions>4</divisions><time><beats>4</beats><beat-type>4</beat-type></time><staff-details print-object="no"><staff-lines>5</staff-lines></staff-details></attributes><note><rest measure="yes"/><duration>16</duration></note></measure>
+    <measure number="2"><note><rest measure="yes"/><duration>16</duration></note></measure>
+    <measure number="3"><note><rest measure="yes"/><duration>16</duration></note></measure>
+    <measure number="4"><note><rest measure="yes"/><duration>16</duration></note></measure>
+  </part>
+</score-partwise>

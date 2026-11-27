@@ -1,0 +1,49 @@
+{
+  "family": "Gentium Book",
+  "version": "7.000",
+  "source": "https://software.sil.org/downloads/r/gentium/GentiumBook-7.000.zip",
+  "mirror": "https://github.com/silnrsi/font-gentium/releases/tag/v7.000",
+  "license": "SIL Open Font License 1.1",
+  "files": [
+    {
+      "name": "GentiumBook-Regular.woff2",
+      "bytes": 369914,
+      "sha256": "302f8139d9e15b4ef719241c5d633565b06247787b11db4b650fccc0910633ea"
+    },
+    {
+      "name": "GentiumBook-Regular.ttf",
+      "bytes": 965888,
+      "sha256": "2027f6a864e5a9907c113438969d1d03fa91dfdd1a3885fa0fdeb496f0f682e4"
+    },
+    {
+      "name": "GentiumBook-Italic.woff2",
+      "bytes": 401118,
+      "sha256": "164248a801dd14d7a7ffca7d100e0712eda201422c816b49c0d27604239efc24"
+    },
+    {
+      "name": "GentiumBook-Italic.ttf",
+      "bytes": 1037472,
+      "sha256": "ed128fd9370533c796219d48aaf17b55d0562791f8cc49e83a6c607c5680bea2"
+    },
+    {
+      "name": "GentiumBook-Bold.woff2",
+      "bytes": 362814,
+      "sha256": "8a9e989b708aed791588d3002858335cdf579ae215a17b2479f4855f3020ae1d"
+    },
+    {
+      "name": "GentiumBook-Bold.ttf",
+      "bytes": 979208,
+      "sha256": "ed788447ea4298dd44ac62034b9a6849003bdfea256757cb4a5d599c8b09a365"
+    },
+    {
+      "name": "GentiumBook-BoldItalic.woff2",
+      "bytes": 391910,
+      "sha256": "6d2167474cc4499bbbb46f586143d5c3a742f9891b0e80cefb51177d009d30ee"
+    },
+    {
+      "name": "GentiumBook-BoldItalic.ttf",
+      "bytes": 1051184,
+      "sha256": "2c95958cc6919506a952aaf4413989cae0fd413e731b9a9b864de2536d9acb49"
+    }
+  ]
+}

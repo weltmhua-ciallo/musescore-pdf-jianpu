@@ -1,0 +1,24 @@
+{
+  "name": "民族管弦乐（通用大编制）",
+  "version": 1,
+  "parts": [
+    {"match": ["梆笛", "bangdi"], "name": "梆笛", "family": "吹管"},
+    {"match": ["曲笛", "dizi"], "name": "曲笛", "family": "吹管"},
+    {"match": ["高音笙", "soprano sheng"], "name": "高音笙", "family": "吹管"},
+    {"match": ["中音笙", "alto sheng"], "name": "中音笙", "family": "吹管"},
+    {"match": ["低音笙", "bass sheng"], "name": "低音笙", "family": "吹管"},
+    {"match": ["唢呐", "suona"], "name": "唢呐", "family": "吹管"},
+    {"match": ["柳琴", "liuqin"], "name": "柳琴", "family": "弹拨"},
+    {"match": ["琵琶", "pipa"], "name": "琵琶", "family": "弹拨"},
+    {"match": ["中阮", "zhongruan"], "name": "中阮", "family": "弹拨"},
+    {"match": ["大阮", "daruan"], "name": "大阮", "family": "弹拨"},
+    {"match": ["扬琴", "yangqin"], "name": "扬琴", "family": "弹拨"},
+    {"match": ["古筝", "筝", "guzheng", "zheng"], "name": "古筝", "family": "弹拨"},
+    {"match": ["竖琴", "harp"], "name": "竖琴", "family": "色彩性乐器"},
+    {"match": ["二胡", "erhu"], "name": "二胡", "family": "拉弦"},
+    {"match": ["中胡", "zhonghu"], "name": "中胡", "family": "拉弦"},
+    {"match": ["大提琴", "cello"], "name": "大提琴", "family": "拉弦"},
+    {"match": ["低音提琴", "double bass"], "name": "低音提琴", "family": "拉弦"},
+    {"match": ["打击乐", "percussion"], "name": "打击乐", "family": "打击乐"}
+  ]
+}

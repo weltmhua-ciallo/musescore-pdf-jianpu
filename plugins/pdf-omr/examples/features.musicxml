@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <part-list><score-part id="P1"><part-name>古筝</part-name></score-part><score-part id="P2"><part-name>竖琴</part-name></score-part></part-list>
+  <part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>D</step><octave>4</octave></pitch><duration>4</duration></note></measure></part>
+  <part id="P2"><measure number="1"><attributes><divisions>1</divisions><staves>2</staves><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><voice>1</voice><staff>1</staff><notations><glissando type="start" number="1"/></notations></note><note><pitch><step>C</step><octave>5</octave></pitch><duration>2</duration><voice>1</voice><staff>2</staff><notations><glissando type="stop" number="1"/></notations></note></measure></part>
+</score-partwise>
