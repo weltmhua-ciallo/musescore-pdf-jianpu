@@ -17,8 +17,13 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 from .musicxml import validate_musicxml, write_review_csv, review_stage
-from .preprocess import connected_systems, prepare_pdf, meter_review, remove_misplaced_measure_credits, restore_vector_title
+from .ensemble import PartMappingError, prepare_linked_book, verify_linked_export
+from .courtesy_recovery import recover_courtesy_clef_errors
+from .instrument_labels import recover_instrument_labels
+from .octave_recovery import recover_octave_shifts
+from .preprocess import clean_colored_notes, connected_systems, prepare_pdf, meter_review, remove_misplaced_measure_credits, restore_vector_title
 from .reconcile import reconcile_source
+from .rhythm_recovery import recover_merged_measures
 from .roundtrip import create_roundtrip
 from .barcounts import measure_counts, retry_rows, recover_missing_bars
 
@@ -139,7 +144,7 @@ def render_pdf(pdf: Path, pages: Path, dpi: int, timeout=600) -> list[Path]:
     return sorted(pages.glob("page-*.png"))
 
 
-def raster_input(pdf, folder, dpi, timeout, *, scan_ranges=None):
+def raster_input(pdf, folder, dpi, timeout, *, scan_ranges=None, colored_pages=None, cleanup_report=None):
     """Poppler font rendering fallback. TIFF keeps page order without PDF re-encoding."""
     from PIL import Image
     folder.mkdir(parents=True, exist_ok=True)
@@ -151,7 +156,8 @@ def raster_input(pdf, folder, dpi, timeout, *, scan_ranges=None):
         config.write_text('<?xml version="1.0"?><fontconfig><dir>/System/Library/Fonts</dir><cachedir>'+escape(str(cache))+'</cachedir></fontconfig>')
         env['FONTCONFIG_FILE']=str(config)
     with (folder/'render.log').open('wb') as log:
-        subprocess.run(['pdftoppm','-r',str(dpi),'-gray','-png',str(pdf),str(folder/'page')],
+        color_args = [] if colored_pages else ['-gray']
+        subprocess.run(['pdftoppm','-r',str(dpi),*color_args,'-png',str(pdf),str(folder/'page')],
             stdout=log,stderr=subprocess.STDOUT,check=True,timeout=timeout,env=env)
     pages=sorted(folder.glob('page-*.png'),key=lambda p:int(p.stem.rsplit('-',1)[1]))
     if not pages:raise ValueError('Poppler 未生成页图。')
@@ -160,7 +166,12 @@ def raster_input(pdf, folder, dpi, timeout, *, scan_ranges=None):
     try:
         for number,p in enumerate(pages,1):
             with Image.open(p) as im:
-                gray=im.convert('L')
+                if colored_pages and number in colored_pages:
+                    gray, regions = clean_colored_notes(im.convert('RGB'))
+                    if cleanup_report is not None:
+                        cleanup_report.append({'page': number, 'regions': regions})
+                else:
+                    gray=im.convert('L')
             if scan_ranges and number in scan_ranges:
                 low,high=scan_ranges[number]
                 gray=gray.point([max(0,min(255,round(255*(v-low)/(high-low)))) for v in range(256)])
@@ -213,6 +224,35 @@ def collect_exports(omr: Path):
     return exports
 
 
+def regroup_ensemble(data, original_xml, omr, work, command, timeout):
+    books = list(omr.rglob('*.omr'))
+    if len(books) != 1:
+        return data, None
+    linked_book = work / 'linked.omr'
+    try:
+        plan = prepare_linked_book(books[0], linked_book)
+        if plan is None:
+            return data, None
+        print("检测到跨谱行拆裂的乐器分部，正在归并并核验乐谱内容。", flush=True)
+        run_process(command + ['-batch', '-export', '-output', str(work), '--', str(linked_book)],
+                    work / 'audiveris.log', min(timeout, 120))
+        exports = collect_exports(work)
+        if len(exports) != 1:
+            raise PartMappingError("归并后未得到唯一的 MusicXML 导出。")
+        linked_xml = work / 'linked.musicxml'
+        linked_xml.write_bytes(exports[0])
+        measures = verify_linked_export(original_xml, linked_xml, plan)
+        return exports[0], {
+            'status': 'applied', 'source_parts': sum(map(len, plan['fragments'])),
+            'linked_parts': len(plan['fragments']), 'systems': len(plan['systems']),
+            'measures_per_part': measures,
+            'parts': [{'part': f'P{i}', 'fragments': ids, 'staves': staff_count}
+                      for i, (ids, staff_count) in enumerate(zip(plan['fragments'], plan['staff_counts']), 1)],
+        }
+    except (OSError, ValueError, KeyError, ET.ParseError, zipfile.BadZipFile, RuntimeError, subprocess.SubprocessError) as exc:
+        return data, {'status': 'review', 'reason': str(exc)}
+
+
 def export_comparison(original, target, folder, args, preparation):
     """Automatic native export is a review artifact, never a certificate of accuracy."""
     mode = getattr(args, "roundtrip", "off")
@@ -247,7 +287,13 @@ def retry_missing_measures(data, corrected, preparation, pdf, engine, run, args)
     record={'dpi':dpi,'target_rows':sorted(targets),'status':'unresolved'}
     print(f'检测到漏小节或工程空小节中有印刷音头，正在本机以 {dpi} DPI 复读。',flush=True)
     try:
-        image=raster_input(pdf,folder/'pages',dpi,args.timeout)
+        colored_pages = {p['page'] for p in preparation['pages'] if p.get('colored_note_candidate')
+                         and getattr(args,'renderer','native') != 'native'}
+        cleanup = []
+        options = {'colored_pages': colored_pages, 'cleanup_report': cleanup} if colored_pages else {}
+        image=raster_input(pdf,folder/'pages',dpi,args.timeout,**options)
+        if cleanup:
+            record['colored_note_cleanup'] = cleanup
         output=folder/'engine'
         output.mkdir()
         run_process(engine+['-batch','-export','-save','-output',str(output),'--',str(image)],
@@ -308,23 +354,34 @@ def convert(args: argparse.Namespace) -> int:
         (run / "preprocessing.json").write_text(json.dumps(preparation, ensure_ascii=False, indent=2), encoding="utf-8")
         manifest["preprocessing"] = {"mode": mode, "status": preparation["status"],
             "dashed_barlines_reinforced": preparation.get("dashed_barlines_reinforced", 0),
+            "excluded_annotations": preparation.get("excluded_annotations", 0),
             "report": "preprocessing.json"}
         renderer=getattr(args,'renderer','native')
         scan_ranges={p['page']:p['scan_ink_range'] for p in preparation['pages'] if p.get('scan_ink_range')}
+        colored_pages={p['page'] for p in preparation['pages'] if p.get('colored_note_candidate')}
         use_poppler=renderer=='poppler' or (renderer=='auto' and (bool(preparation.get('font_mismatches'))
-                    or bool(scan_ranges and shutil.which('pdftoppm'))))
+                    or bool((scan_ranges or colored_pages) and shutil.which('pdftoppm'))))
         manifest['renderer']={'requested':renderer,'used':'native'}
+        if colored_pages:
+            manifest['renderer']['colored_note_candidates'] = sorted(colored_pages)
         if use_poppler:
             if not shutil.which('pdftoppm'):
                 raise ValueError('此 PDF 存在字体封装风险，需要 Poppler。请安装或配置 pdftoppm；可用 --renderer native 明确选择原生渲染对照。')
             raster_args=(recognition_input,run/'01-recognition-pages',getattr(args,'recognition_dpi',300),args.timeout)
-            recognition_input=raster_input(*raster_args,scan_ranges=scan_ranges) if scan_ranges else raster_input(*raster_args)
+            options = {'scan_ranges': scan_ranges} if scan_ranges else {}
+            cleanup = []
+            if colored_pages:
+                options.update(colored_pages=colored_pages, cleanup_report=cleanup)
+            recognition_input=raster_input(*raster_args,**options)
+            if colored_pages:
+                manifest['renderer']['colored_note_cleanup'] = cleanup
             manifest['renderer']['used']='poppler'
             manifest['renderer']['contrast_adjusted_pages']=sorted(scan_ranges)
             print('使用 Poppler 页图识别。淡印扫描增强页数：'+str(len(scan_ranges)),flush=True)
         manifest["recognition_input"] = str(recognition_input.relative_to(run))
         save()
         print("识别副本增强的小节线：" + str(preparation.get("dashed_barlines_reinforced", 0)), flush=True)
+        print("排除独立 PDF 批注：" + str(preparation.get("excluded_annotations", 0)), flush=True)
         # Official CLI: export implies transcription. Save .omr for manual correction.
         run_process(command + ["-batch", "-export", "-save", "-output", str(omr), "--", str(recognition_input)],
                     run / "audiveris.log", args.timeout)
@@ -335,10 +392,27 @@ def convert(args: argparse.Namespace) -> int:
             folder = deliver / f"score-{index:02d}"
             folder.mkdir()
             target = folder / (pdf.stem + ".musicxml")
-            (folder/'engine-export.musicxml').write_bytes(data)
+            engine_xml = folder/'engine-export.musicxml'
+            engine_xml.write_bytes(data)
+            grouping = None
             if len(exports) == 1:
                 raw_data = data
+                data, grouping = regroup_ensemble(data, engine_xml, omr, folder/'ensemble-reexport',
+                                                  command, args.timeout)
+                if grouping is None:
+                    books = list(omr.rglob('*.omr'))
+                elif grouping['status'] == 'applied':
+                    books = [folder/'ensemble-reexport'/'linked.omr']
+                else:
+                    books = []
+                score_book = books[0] if len(books) == 1 else None
+                labels = []
+                if score_book is not None:
+                    data, labels = recover_instrument_labels(data, score_book, ROOT)
                 data, corrections = remove_misplaced_measure_credits(data, original, preparation)
+                if grouping and grouping['status'] == 'applied':
+                    corrections.append({'action': 'regroup_ensemble_parts', **grouping})
+                corrections.extend(labels)
                 base=data
                 data, aligned_corrections, alignment = reconcile_source(base, preparation)
                 retry_pdf=run/'recognition-prepared.pdf' if preparation['status']=='prepared' else original
@@ -351,10 +425,29 @@ def convert(args: argparse.Namespace) -> int:
                 corrections.extend(aligned_corrections)
                 data, title_corrections = restore_vector_title(data, raw_data, original, preparation)
                 corrections.extend(title_corrections)
+                if score_book is not None and not changes:
+                    data, courtesy_corrections = recover_courtesy_clef_errors(data, score_book)
+                    corrections.extend(courtesy_corrections)
+                    for correction in courtesy_corrections:
+                        if correction.get('following_clef_requires_review'):
+                            alignment.setdefault('issues', []).append({
+                                'code': 'FOLLOWING_CLEF_PITCH_REVIEW', 'part': correction['part'],
+                                'page': correction['page'], 'staff': correction['staff'],
+                                'measure': correction['measure'] + 1,
+                            })
+                    data, octave_corrections = recover_octave_shifts(data, score_book, ROOT)
+                    corrections.extend(octave_corrections)
+                    data, rhythm_corrections = recover_merged_measures(data, score_book)
+                    corrections.extend(rhythm_corrections)
             else:
                 corrections = []
                 alignment = {"status": "unassessed", "changes_applied": 0,
                              "reason": "多份乐章导出无法可靠对齐同一整份原 PDF，不跨乐章套用原谱证据"}
+            if grouping:
+                alignment['ensemble_grouping'] = grouping
+                if grouping['status'] == 'review':
+                    alignment.setdefault('issues', []).append({'code': 'ENSEMBLE_PART_MAPPING_REVIEW',
+                                                               'reason': grouping['reason']})
             counts=measure_counts(data,preparation if len(exports)==1 else {})
             (folder/'measure-counts.json').write_text(json.dumps(counts,ensure_ascii=False,indent=2),encoding='utf-8')
             for part_count in counts['project_parts']:
@@ -371,8 +464,11 @@ def convert(args: argparse.Namespace) -> int:
             report = validate_musicxml(target, args.template)
             (folder / "validation.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
             write_review_csv(report, folder / "review-queue.csv", alignment.get("issues", []))
+            overflow_positions = sorted({item['measure_index'] for item in report['issues']
+                                         if item['code'] == 'MEASURE_OVERFLOW'})
             output = {"musicxml": str(target.relative_to(run)), "summary": report["summary"],
                       "measure_counts":str((folder/'measure-counts.json').relative_to(run)),
+                      "overflow_measure_positions": overflow_positions,
                       "source_corrections": corrections,
                       "source_alignment": str((folder / "source-alignment.json").relative_to(run)),
                       "source_alignment_summary": {
@@ -400,6 +496,14 @@ def convert(args: argparse.Namespace) -> int:
         evidence = meter_review(preparation, [run / o["musicxml"] for o in manifest["outputs"]])
         (run / "source-review.json").write_text(json.dumps(evidence, ensure_ascii=False, indent=2), encoding="utf-8")
         lines = ["# 原谱证据复核", "", "按调号 → 拍号 → 音符 → 表情记号核对。review-queue.csv 按此顺序列出已发现的问题；同类问题按严重程度排序。", ""]
+        lines += ["## 手写标记过滤", "",
+                  f"- 从识别副本排除了 {preparation.get('excluded_annotations', 0)} 个独立 PDF 批注。原谱保留。",
+                  "- 彩色笔迹仅在定位到五线谱且远离音乐符号的区域过滤。灰黑笔迹或贴近谱面的笔迹需人工核对。"]
+        if colored_pages:
+            cleaned = manifest['renderer'].get('colored_note_cleanup', [])
+            lines.append("- 彩色笔迹候选页：" + "、".join(map(str, sorted(colored_pages))) +
+                         "；实际过滤区域：" + str(sum(len(p['regions']) for p in cleaned)) +
+                         "。详见 manifest.json；没有经过过滤的候选页请人工复核。")
         if manifest['engine_warnings']:
             lines += ["## 引擎警告", "", "引擎产出了文件，但日志包含警告；请检查原始 audiveris.log。"]
             lines.extend("- "+line for line in manifest['engine_warnings'][:40])
@@ -447,6 +551,33 @@ def convert(args: argparse.Namespace) -> int:
             lines.append(f"- 原谱按缩略展开的小节数：{counts['source_logical'] if counts['source_logical'] is not None else '待核对'}。工程各分部小节数：{numbers}。逐行对照见 measure-counts.json。")
             lines.append("- " + output["musicxml"] + "：原生对照状态 " + result["status"] + "；" + (result.get("report_directory") or result.get("reason") or "未生成对照"))
             alignment = json.loads((run / output["source_alignment"]).read_text(encoding="utf-8"))
+            grouping = alignment.get('ensemble_grouping')
+            if grouping and grouping['status'] == 'applied':
+                lines.append(f"- 乐器分部从 {grouping['source_parts']} 个归并为 {grouping['linked_parts']} 个。"
+                             f"已核对 {grouping['systems']} 个谱行的音符、休止、声部、时值及记号。")
+            elif grouping:
+                lines.append("- 乐器分部待复核：" + grouping['reason'])
+            overflow = output.get('overflow_measure_positions', [])
+            if overflow:
+                locations = '、'.join(str(position) for position in overflow)
+                lines.append(f"- 超拍仍待核对，按工程小节顺序定位至第 {locations} 小节。"
+                             "各受影响分部见 review-queue.csv。")
+            for correction in output.get('source_corrections', []):
+                if correction['action'] == 'restore_ensemble_part_name':
+                    lines.append(f"- {correction['part']} 的谱面标签确认为 {correction['name']}，"
+                                 f"依据 {len(correction['margin_labels'])} 处左侧乐器名。")
+                elif correction['action'] == 'restore_octave_shift':
+                    lines.append(f"- {correction['part']} 第 {correction['staff']} 谱表，工程第 "
+                                 f"{correction['start_index']} 至 {correction['end_index']} 小节恢复高八度线，"
+                                 f"调整 {correction['raised_notes']} 个音符的播放音高。")
+                elif correction['action'] == 'repair_false_multirest':
+                    lines.append(f"- 第 {correction['page']} 页第 {correction['system']} 个谱行，"
+                                 f"已校正工程第 {correction['measure_ordinal']} 小节误加的缩略休止。"
+                                 f"核对了 {correction['staves_verified']} 个谱表的小节线。")
+                elif correction['action'] == 'remove_courtesy_clef_note_error':
+                    lines.append(f"- {correction['part']} 第 {correction['staff']} 谱表，工程第 "
+                                 f"{correction['measure']} 小节已排除提示谱号误读的 "
+                                 f"{correction['removed_notes']} 个音符。随后的谱号与音高仍需核对。")
             lines.append("  - 原谱位置对齐：" + str(alignment.get("status", "unassessed")) +
                          "；已对齐行数 " + str(alignment.get("aligned_rows", "未评估")) +
                          "；未确认行数 " + str(alignment.get("uncertain_rows", "未评估")) +

@@ -8,7 +8,7 @@ MuseScore {
     id: root
     title: "五线谱 PDF 识别"
     menuPath: "Plugins.五线谱 PDF 识别.扫描与复核"
-    version: "0.9.0"
+    version: "0.9.4"
     description: "本地 PDF 识别、可编辑 MuseScore 工程和原谱/导出 PDF 一致性复核。"
     categoryCode: "composing-arranging-tools"
     pluginType: "dialog"
@@ -27,11 +27,11 @@ MuseScore {
         anchors.fill: parent
         anchors.margins: 22
         spacing: 14
-        Label { text: "PDF 五线谱识别与一致性复核 · 0.9.0"; font.pixelSize: 22 }
+        Label { text: "PDF 五线谱识别与一致性复核 · 0.9.4"; font.pixelSize: 22 }
         Label {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
-            text: "选择独奏、键盘、合唱或合奏的五线谱 PDF。Audiveris 初读后，插件按调号 → 拍号 → 音符 → 表情记号校订，再用 MuseScore 生成可编辑工程和 PDF。"
+            text: "选择独奏、键盘、合唱或合奏的五线谱 PDF。识别后核对总谱各行的乐器分部，并按调号 → 拍号 → 音符 → 表情记号校订，生成可编辑工程和 PDF。"
         }
         RowLayout {
             Button { text: "识别 PDF 并导出对照"; onClicked: root.launch("ScanPDF") }

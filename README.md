@@ -4,7 +4,7 @@
 
 | 插件 | 输入 | 主要输出 |
 | --- | --- | --- |
-| 五线谱 PDF 识别 0.9.0 | 印刷五线谱 PDF | MusicXML、可编辑的 MuseScore 工程、原谱与导出谱的对照报告 |
+| 五线谱 PDF 识别 0.9.4 | 印刷五线谱 PDF | MusicXML、可编辑的 MuseScore 工程、原谱与导出谱的对照报告 |
 | 简谱译谱台 1.9.1 | 已打开的 MuseScore 乐谱，或本地 MusicXML | 可编辑的简谱 HTML 和打印用 PDF |
 
 ## 安装到 Windows
@@ -25,7 +25,7 @@
 
    ```sh
    mkdir -p "$HOME/Documents/MuseScore4/Plugins"
-   ditto -x -k dist/MuseScore4-PDF-0.9.0-Jianpu-1.9.1-macOS.zip "$HOME/Documents/MuseScore4/Plugins"
+   ditto -x -k dist/MuseScore4-PDF-0.9.4-Jianpu-1.9.1-macOS.zip "$HOME/Documents/MuseScore4/Plugins"
    ```
 
 3. 在 MuseScore 插件管理中启用「五线谱 PDF 识别」和「简谱译谱台」。扫描插件使用 macOS 的本地文件选择器和终端，需要另装 Audiveris；简谱插件可单独使用。扫描环境及可选依赖见[识别插件说明](plugins/pdf-omr/README.md)。

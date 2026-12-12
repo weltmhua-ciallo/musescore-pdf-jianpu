@@ -12,7 +12,8 @@ PLATFORM = "Windows" if sys.platform == "win32" else "macOS"
 def runtime_files(platform):
     support = "EthnicOmrSupport/"
     yield ROOT / "musescore-legacy-plugin/EthnicOmrReview.qml", "EthnicOmrReview.qml"
-    for module in ("__init__", "barcounts", "cli", "musicxml", "preprocess", "reconcile", "roundtrip", "symbols"):
+    for module in ("__init__", "barcounts", "cli", "courtesy_recovery", "ensemble", "instrument_labels", "musicxml",
+                   "octave_recovery", "preprocess", "reconcile", "rhythm_recovery", "roundtrip", "symbols"):
         name = f"src/ethnic_omr/{module}.py"
         yield ROOT / name, support + name
     for name in ("README.md", "templates/chinese-orchestra.json"):
@@ -28,6 +29,8 @@ def runtime_files(platform):
     if platform == "Windows":
         for name in ("windows_tool.py", "Windows安装说明.txt"):
             yield windows / name, support + name
+    else:
+        yield ROOT / "scripts" / "ReadPartLabels.swift", support + "ReadPartLabels.swift"
 
 
 def runtime_bytes(source):

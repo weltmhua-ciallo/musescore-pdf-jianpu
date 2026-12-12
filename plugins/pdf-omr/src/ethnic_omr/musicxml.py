@@ -538,7 +538,8 @@ def review_stage(code):
     if code.startswith(('DYNAMIC_', 'WEDGE_', 'SLUR_', 'GLISSANDO_', 'SLIDE_', 'WAVY-LINE_', 'PEDAL_', 'DASHES_', 'BRACKET_')) or code=='INVALID_DIRECTION_OFFSET':
         return 3
     if code in ('UNKNOWN_PART','INVALID_PART_ID','NO_PARTS','EMPTY_PART','PART_MEASURE_COUNT_MISMATCH',
-                'MISSING_MEASURE_NUMBER','BAR_GEOMETRY_MISMATCH','SYSTEM_ALIGNMENT','UNMATCHED_SOURCE_BARS','MERGED_SOURCE_CELLS'):
+                'MISSING_MEASURE_NUMBER','BAR_GEOMETRY_MISMATCH','SYSTEM_ALIGNMENT','UNMATCHED_SOURCE_BARS','MERGED_SOURCE_CELLS',
+                'ENSEMBLE_PART_MAPPING_REVIEW'):
         return 4
     # Ties and tuplets affect playback duration; accidentals belong to the note.
     return 2

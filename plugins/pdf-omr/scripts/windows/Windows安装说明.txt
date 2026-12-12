@@ -21,3 +21,19 @@ MuseScore Studio 4 双插件 · Windows 安装与试用
    可在 EthnicOmrSupport\runtime-python.txt 中单独写入指定 python.exe 的完整路径，不加引号，以 UTF-8 无 BOM 保存。指定解释器后，请用该解释器执行同一条 -m pip 命令。
 4. 点击「识别 PDF 并导出对照」，选择五线谱 PDF。结果保存在当前用户的「文档\MuseScore4\OMR-runs」中。打开结果中的 editable.mscz 或 MusicXML 校订，再点「校订后重新对照」选择原 PDF 和保存的工程。扫描件、手写谱及密集多声部需要人工复核。
 5. 如果 MuseScore 按钮未打开工具，可在 EthnicOmrSupport 文件夹直接双击 CheckEnvironment.cmd、ScanPDF.cmd 或 ReviewPDF.cmd。检查窗口会显示引擎、可选组件的状态以及运行日志位置。
+
+手写标记过滤（识谱插件 0.9.1）
+
+独立 PDF 笔迹、高亮、圈画等批注会从识别副本移除。安装 Poppler 后，部分远离五线谱的彩色笔迹也会自动过滤。原始 PDF 保留；灰黑色平面笔迹、谱面重叠笔迹和远离谱面的彩色印刷内容仍需人工核对。运行目录的 preprocessing.json 和 manifest.json 记录过滤情况。
+
+合奏总谱分部归并（识谱插件 0.9.2）
+
+固定编制的总谱可在谱行配置和谱号吻合时归并被拆开的分部。查看 source-review.md 的归并结果，再对照原谱核对乐器名、八度线、音符时值和记号。
+
+乐器名复核（识谱插件 0.9.3）
+
+已配置 Pillow、Tesseract 英文识别数据并且 tesseract.exe 在 PATH 时，支持从各谱行左侧重复出现的乐器标签恢复名称。更名记录保存在 source-corrections.json。
+
+八度线与超拍复核（识谱插件 0.9.4）
+
+安装 Pillow 后可校正原谱几何和识别时值均能验证的误识休止。配置 Tesseract 后还可恢复起止位置明确的高八度虚线。校订记录见 source-corrections.json，待复核的超拍位置见 source-review.md。

@@ -199,6 +199,31 @@ def staff_evidence(edges, chars, staff):
     return {'repairs':repairs,'barlines':sorted(bars),'meters':meters}
 
 
+def colored_vector_marks(page, staves):
+    """Only consider clearly coloured drawing paths well outside printed staves."""
+    def colored(value):
+        return (isinstance(value, (list, tuple)) and len(value) == 3
+                and max(value) - min(value) >= .18 and min(value) < .8)
+    if not staves or any(colored(c.get('non_stroking_color')) for c in page.chars):
+        return False
+    left = min(s['left'] for s in staves)
+    right = max(s['right'] + 5*s['gap'] for s in staves)
+    for path in page.curves + page.lines:
+        if not colored(path.get('stroking_color')):
+            continue
+        if path['top'] <= staves[0]['top'] or path['bottom'] >= staves[-1]['bottom']:
+            continue
+        if path['x0'] > right:
+            return True
+        if path['x0'] < left or path['x1'] > right:
+            continue
+        if any(upper['bottom'] + 6*upper['gap'] < path['top']
+               and path['bottom'] < lower['top'] - 6*lower['gap']
+               for upper, lower in zip(staves, staves[1:])):
+            return True
+    return False
+
+
 def prepare_pdf(source:Path, destination:Path):
     import pdfplumber
     from pypdf import PdfReader, PdfWriter
@@ -226,13 +251,31 @@ def prepare_pdf(source:Path, destination:Path):
                 staff.update(evidence, symbols=symbols, printed_start=printed_measure_start(labels, staff),
                              **source_marks(page.chars,page.rects,staff,page.lines))
             mark_connected_staves(staves, edges)
-            pages.append({'page':number,'status':'vector' if staves else 'no_staff_geometry','width':page.width,'height':page.height,
-                          'staves':staves})
+            record = {'page':number,'status':'vector' if staves else 'no_staff_geometry',
+                      'width':page.width,'height':page.height,'staves':staves}
+            if colored_vector_marks(page, staves):
+                record['colored_note_candidate'] = True
+            pages.append(record)
     # Some PDFs label raw CFF bytes as TrueType FontFile2. PDFBox may render
     # the embedded music glyphs incorrectly. Record only the type mismatch.
     reader=PdfReader(source)
+    # PDF review annotations are separate from the printed page content.
+    # Preserve links, form fields and embedded page graphics.
+    markup_types = {'/Ink', '/Text', '/Highlight', '/Underline', '/StrikeOut',
+                    '/Squiggly', '/Caret', '/Popup', '/Line', '/Square',
+                    '/Circle', '/Polygon', '/PolyLine'}
+    removed_annotations = 0
     font_mismatches=[]
     for number,page in enumerate(reader.pages,1):
+        markup = []
+        for ref in (page['/Annots'] if '/Annots' in page else []):
+            annotation = ref.get_object()
+            subtype = str(annotation.get('/Subtype', ''))
+            if subtype in markup_types:
+                markup.append({'type': subtype, 'rect': [float(v) for v in annotation.get('/Rect', [])]})
+        if markup:
+            pages[number-1]['excluded_annotations'] = markup
+            removed_annotations += len(markup)
         if pages[number-1].get('scan_image_candidate'):
             try:
                 image=page.images[0].image
@@ -240,6 +283,11 @@ def prepare_pdf(source:Path, destination:Path):
                     bounds=faint_scan_bounds(image)
                     if bounds:
                         pages[number-1]['scan_ink_range']=bounds
+                    if image.mode == 'RGB':
+                        preview, regions = clean_colored_notes(image)
+                        preview.close()
+                        if regions:
+                            pages[number-1]['colored_note_candidate'] = True
             except (ValueError,KeyError,IndexError,OSError,NotImplementedError):
                 pass
         resources=page.get('/Resources',{}).get_object()
@@ -253,10 +301,11 @@ def prepare_pdf(source:Path, destination:Path):
                         font_mismatches.append({'page':number,'font':str(font.get('/BaseFont','unknown')),
                             'reason':'FontFile2 does not contain a recognized sfnt header'})
     repairs=sum(len(s['repairs']) for p in pages for s in p['staves'])
-    if repairs:
-        reader=PdfReader(source);writer=PdfWriter()
-        for original_page,data in zip(reader.pages,pages):
-            page=writer.add_page(original_page)
+    if repairs or removed_annotations:
+        writer=PdfWriter(clone_from=reader)
+        if removed_annotations:
+            writer.remove_annotations(list(markup_types))
+        for page,data in zip(writer.pages,pages):
             marks=[r for s in data['staves'] for r in s['repairs']]
             if marks:
                 stream=io.BytesIO();c=canvas.Canvas(stream,pagesize=(data['width'],data['height']))
@@ -264,8 +313,99 @@ def prepare_pdf(source:Path, destination:Path):
                     c.setLineWidth(mark['width']);c.line(mark['x'],data['height']-mark['top'],mark['x'],data['height']-mark['bottom'])
                 c.save();stream.seek(0);page.merge_page(PdfReader(stream).pages[0])
         with destination.open('xb') as out:writer.write(out)
-    return {'status':'prepared' if repairs else 'unchanged','dashed_barlines_reinforced':repairs,'pages':pages,'font_mismatches':font_mismatches,
-            'note':'Only vector-evidenced dashed barlines are reinforced. Meter digits are evidence hints, not guessed from rhythm.'}
+    return {'status':'prepared' if repairs or removed_annotations else 'unchanged',
+            'dashed_barlines_reinforced':repairs, 'excluded_annotations':removed_annotations,
+            'pages':pages,'font_mismatches':font_mismatches,
+            'note':'Review annotations are excluded from the recognition copy. Printed content is preserved except evidenced barline repairs.'}
+
+
+def chromatic_ink(image):
+    """Strongly coloured ink, excluding nearly neutral printed ink."""
+    from PIL import ImageChops
+    r, g, b = image.convert('RGB').split()
+    high = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    low = ImageChops.darker(ImageChops.darker(r, g), b)
+    saturation = ImageChops.subtract(high, low).point(lambda v: 255 if v >= 45 else 0)
+    dark_enough = low.point(lambda v: 255 if v < 205 else 0)
+    return ImageChops.multiply(saturation, dark_enough)
+
+
+def clean_colored_notes(image):
+    """Remove isolated coloured ink only in well-separated non-musical regions.
+
+    Require five evenly spaced neutral staff lines. Protect the entire height
+    of each staff plus six spaces on either side, the header/footer, and the
+    left margin (instrument names). A region touching its protected boundary
+    is kept intact. Neutral ink is never erased.
+    """
+    from PIL import Image, ImageChops
+    gray = image.convert('L')
+    if image.mode != 'RGB':
+        return gray, []
+    sample = image.copy()
+    sample.thumbnail((1400, 2000), Image.Resampling.BOX)
+    w, h = sample.size
+    color = chromatic_ink(sample)
+    if not color.getbbox():
+        return gray, []
+    neutral = ImageChops.multiply(sample.convert('L').point(lambda v: 255 if v < 150 else 0),
+                                 ImageChops.invert(color))
+    projection = neutral.resize((1, h), Image.Resampling.BOX)
+    rows = [y for y in range(h) if projection.getpixel((0, y)) >= 90]
+    bands = []
+    for y in rows:
+        if bands and y == bands[-1][-1] + 1:
+            bands[-1].append(y)
+        else:
+            bands.append([y])
+    centers = [(band[0] + band[-1]) // 2 for band in bands]
+    staves = []
+    for i in range(len(centers) - 4):
+        five = centers[i:i+5]
+        gap = (five[-1] - five[0]) / 4
+        if not (4 <= gap <= 40 and all(abs(b-a-gap) <= max(1, gap*.12) for a,b in zip(five,five[1:]))):
+            continue
+        if staves and five[0] <= staves[-1][1]:
+            continue
+        spans = [neutral.crop((0, y, w, y+1)).getbbox() for y in five]
+        if not all(spans):
+            continue
+        if min(s[2] for s in spans) - max(s[0] for s in spans) < w*.35:
+            continue
+        staves.append((five[0], five[-1], gap, max(s[2] for s in spans), min(s[0] for s in spans)))
+    if not staves:
+        return gray, []
+    # Inter-system blank regions, plus a distant right-hand margin. Header,
+    # footer and the left margin can contain legitimate printed metadata.
+    safe = []
+    left = min(staff[4] for staff in staves)
+    right = min(w, int(max(staff[3] + 5*staff[2] for staff in staves) + 1))
+    for upper, lower in zip(staves, staves[1:]):
+        y0 = int(upper[1] + 6*upper[2] + 1)
+        y1 = int(lower[0] - 6*lower[2])
+        if y1 > y0:
+            safe.append((left, y0, right, y1))
+    if right < w:
+        safe.append((right, staves[0][0], w, staves[-1][1]))
+    regions = []
+    full_color = chromatic_ink(image)
+    for box in safe:
+        local = color.crop(box)
+        ink = local.getbbox()
+        if not ink or sum(local.histogram()[255:]) < 12:
+            continue
+        # Retain a mark if it may cross into adjacent musical content.
+        if (ink[0] < 2 and box[0] > 0 or ink[1] < 2 or
+                ink[2] > local.width-2 and box[2] < w or ink[3] > local.height-2):
+            continue
+        area = tuple(round(v * (image.width/w if i%2 == 0 else image.height/h)) for i,v in enumerate(box))
+        mask = full_color.crop(area)
+        count = mask.histogram()[255]
+        if count:
+            gray.paste(255, area, mask)
+            regions.append({'box_fraction': [round(v / (image.width if i%2 == 0 else image.height), 5)
+                                              for i,v in enumerate(area)], 'pixels': count})
+    return gray, regions
 
 
 def faint_scan_bounds(image):
